@@ -200,10 +200,10 @@ function render(){
   $('rec').textContent=`${w}-${l}${pu?'-'+pu:''}`;
   const set=(id,x)=>{$(id).textContent=fmtU(x);$(id).className='num '+(x>0?'pos':x<0?'neg':'')};
   set('units',u);set('ifnow',ifn);
-  $('chips').innerHTML=['All',...new Set(data.picks.map(p=>p.m))].map(m=>`<button class="chip" aria-pressed="${m===filter}" data-m="${esc(m)}">${esc(m)}</button>`).join('');
+  $('chips').innerHTML=['All',...new Set(data.picks.map(p=>p.m))].map(m=>`<button class="chip" aria-pressed="${m===filter}" data-m="${esc(m)}">${esc(m==='Lean'?'Leans':m)}</button>`).join('');
   const ms=[...new Set(data.picks.map(p=>p.m))];
   $('models').innerHTML=ms.map(m=>{const rs=rows.filter(r=>r.p.m===m);let a=0,b=0,x=0,live=0;rs.forEach(r=>{if(!r.e.live&&r.e.res==='W'){a++;x+=r.e.pr}else if(!r.e.live&&r.e.res==='L'){b++;x+=r.e.pr}else if(r.e.live)live++});
-    return `<div class="mrow"><span>${esc(m)}<br><span style="color:var(--mute)">${a}-${b} · ${live} live</span></span><span class="num ${x>0?'pos':x<0?'neg':''}">${fmtU(x)}</span></div>`}).join('');
+    return `<div class="mrow"><span>${esc(m==='Lean'?'Leans':m)}<br><span style="color:var(--mute)">${a}-${b} · ${live} live</span></span><span class="num ${x>0?'pos':x<0?'neg':''}">${fmtU(x)}</span></div>`}).join('');
   shown.sort((a,b)=>a.e.ord-b.e.ord||(a.e.t||'').localeCompare(b.e.t||''));
   $('list').innerHTML=shown.length?shown.map(({p,e,g})=>`
    <article class="tk ${e.cls}">
