@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maverick Live</title>
+<meta name="description" content="Maverick Analytics live pick tracker: tonight's picks with live scores, cover status and running units.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 520 350' aria-hidden='true'%3E%3Cpolygon points='0,20 253,187 216,239 73,140 73,345 0,345' fill='%23F4F6F8'/%3E%3Cpolygon points='151,309 236,259 236,345 151,345' fill='%233A4352'/%3E%3Cpolygon points='260,227 344,189 344,345 260,345' fill='%237A8596'/%3E%3Cpolygon points='369,169 456,118 456,345 369,345' fill='%23C8FF3E'/%3E%3Cpolygon points='216,239 253,187 430,62 455,75' fill='%23C8FF3E'/%3E%3Cpolygon points='513,0 400,32 490,102' fill='%23C8FF3E'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0A0D12">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Michroma&family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sportsbook live board, fast and scannable on a phone at night
+   IDEA: the in-game ticket rail at a sportsbook
+   PICTURE: tonight's scoreline — settled units big, then live ticket cards
+   COLOUR+TYPE: Maverick black + lime, red for trouble; Barlow Condensed numbers, Inter text
+   LAYOUT: one column, sticky refresh bar, filters, cards sorted live > upcoming > final */
+:root{--bg:#0A0D12;--card:#12161D;--line:#1E2530;--ink:#F4F6F8;--mute:#8A94A3;--lime:#C8FF3E;--red:#ff5a4f;--amber:#ffc23d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"Barlow Condensed",sans-serif;font-weight:700;letter-spacing:.2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px 40px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;z-index:5;background:rgba(10,13,18,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar{max-width:760px;margin:0 auto;padding:10px 14px;display:flex;align-items:center;gap:10px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:600;flex:1}
+.logo svg{flex:none}
+.wm{display:flex;flex-direction:column;font-family:Michroma,sans-serif;line-height:1}.wm b{font-weight:400;font-size:15px;letter-spacing:.02em}.wm i{font-style:normal;font-size:9px;letter-spacing:.55em;color:var(--lime);margin-top:5px}
+.upd{color:var(--mute);font-size:12px;white-space:nowrap}
+.btn{background:var(--lime);color:#0A0D12;border:0;border-radius:10px;min-height:40px;padding:0 14px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.on{border-color:var(--lime);color:var(--lime)}
+</style>
+<header><div class="bar">
+  <div class="logo"><svg width="40" height="27" viewBox="0 0 520 350" aria-hidden="true"><polygon points="0,20 253,187 216,239 73,140 73,345 0,345" fill="#F4F6F8"/><polygon points="151,309 236,259 236,345 151,345" fill="#3A4352"/><polygon points="260,227 344,189 344,345 260,345" fill="#7A8596"/><polygon points="369,169 456,118 456,345 369,345" fill="#C8FF3E"/><polygon points="216,239 253,187 430,62 455,75" fill="#C8FF3E"/><polygon points="513,0 400,32 490,102" fill="#C8FF3E"/></svg><span class="wm"><b>MAVERICK</b><i>LIVE</i></span></div>
+  <button class="btn ghost" id="auto" aria-pressed="true">Auto</button>
+  <button class="btn" id="ref">Refresh</button>
+</div></header>
+
+<style>
+.hero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.stat b{display:block;font-size:clamp(30px,8vw,44px);line-height:1}
+.stat span{color:var(--mute);font-size:13px}
+.pos{color:var(--lime)}.neg{color:var(--red)}
+.date{color:var(--mute);font-size:13px;margin-top:14px}
+</style>
+<div class="wrap">
+<div class="date"><span id="date"></span> · <span id="upd">Loading…</span></div>
+<section class="hero" aria-label="Tonight's totals">
+  <div class="stat"><b class="num" id="rec">–</b><span>Settled record</span></div>
+  <div class="stat"><b class="num" id="units">–</b><span>Settled units</span></div>
+  <div class="stat"><b class="num" id="ifnow">–</b><span>If all ended now</span></div>
+</section>
+
+<style>
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
+.chip{flex:none;background:var(--card);border:1px solid var(--line);border-radius:999px;min-height:38px;padding:0 14px;font-size:14px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--lime);color:#0A0D12;border-color:var(--lime);font-weight:600}
+.models{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:14px}
+.mrow{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.mrow .num{font-size:17px}
+</style>
+<div class="chips" id="chips" role="toolbar" aria-label="Filter by model"></div>
+<div class="models" id="models"></div>
+
+<style>
+.list{display:grid;gap:10px}
+.tk{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:6px}
+.tk.good{border-left-color:var(--lime)}.tk.bad{border-left-color:var(--red)}.tk.mid{border-left-color:var(--amber)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.pk{font-size:clamp(20px,5vw,24px);line-height:1.1}
+.pill{flex:none;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:#1E2530;color:var(--mute);white-space:nowrap}
+.good .pill{background:rgba(200,255,62,.15);color:var(--lime)}.bad .pill{background:rgba(255,90,79,.15);color:var(--red)}.mid .pill{background:rgba(255,194,61,.15);color:var(--amber)}
+.meta{color:var(--mute);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 10px}
+.score{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.score .num{font-size:18px}
+.det{font-size:13px}
+.empty{color:var(--mute);padding:30px 0;text-align:center}
+.err{background:rgba(255,90,79,.1);border:1px solid var(--red);border-radius:12px;padding:10px 12px;margin:10px 0;display:none}
+.foot{color:var(--mute);font-size:12px;margin-top:18px}
+</style>
+<div class="err" id="err"></div>
+<div class="list" id="list"><div class="empty">Loading tonight's picks…</div></div>
+<p class="foot">Scores from ESPN. Picks load from picks.json, updated each morning. Totals pace uses points per minute played; spreads are measured against the line you took.</p>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const URLS={nba:'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=',
+ cbb:'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?groups=50&limit=400&dates='};
+const REG={nba:{per:12,n:4,ot:5},cbb:{per:20,n:2,ot:5}};
+let data=null,games={},filter='All',auto=true,timer=null;
+try{filter=localStorage.getItem('mav-filter')||'All'}catch(e){}
+
+const payout=(o,u)=>u*(o>0?o/100:100/Math.abs(o));
+const fmtU=x=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(2)+'u';
+const fmtO=o=>o>0?'+'+o:String(o);
+
+function elapsed(lg,st){
+  const r=REG[lg],p=st.period||0,clk=st.clock||0;
+  if(st.type.state==='pre')return 0;
+  if(st.type.state==='post')return null;
+  if(p<=r.n)return (p-1)*r.per+(r.per-clk/60);
+  return r.n*r.per+(p-r.n-1)*r.ot+(r.ot-clk/60);
+}
+function evalPick(pk,g){
+  if(!g)return {cls:'',pill:'No game data',det:'Game not found on ESPN yet',ord:3,res:null};
+  const st=g.status,state=st.type.state;
+  const me=pk.side==='home'?g.home:g.away, opp=pk.side==='home'?g.away:g.home;
+  const tot=g.home.s+g.away.s;
+  if(state==='pre')return {cls:'',pill:st.type.shortDetail.split(' - ').pop(),det:'Not started',ord:2,res:null,t:g.date};
+  let margin,det;
+  if(pk.type==='total'){margin=pk.ou==='over'?tot-pk.line:pk.line-tot;}
+  else if(pk.type==='spread'){margin=me.s-opp.s+pk.line;}
+  else margin=me.s-opp.s;
+  if(state==='post'){
+    const res=margin>0?'W':margin<0?'L':'P';
+    const pr=res==='W'?payout(pk.odds,pk.u):res==='L'?-pk.u:0;
+    det=pk.type==='total'?`Final total ${tot}`:pk.type==='spread'?`Margin vs line ${margin>0?'+':''}${margin}`:'';
+    return {cls:res==='W'?'good':res==='L'?'bad':'mid',pill:res==='W'?'Won '+fmtU(pr):res==='L'?'Lost '+fmtU(pr):'Push',det,ord:4,res,pr};
+  }
+  // live
+  if(pk.type==='total'){
+    const el=elapsed(pk.lg,st),full=REG[pk.lg].per*REG[pk.lg].n;
+    const proj=el>=3?tot/el*full:null;
+    const need=pk.line-tot;
+    if(pk.ou==='over'&&tot>pk.line)return {cls:'good',pill:'Cashed',det:`${tot} already over ${pk.line}`,ord:1,res:'W',live:true};
+    if(pk.ou==='under'&&tot>pk.line)return {cls:'bad',pill:'Busted',det:`${tot} already over ${pk.line}`,ord:1,res:'L',live:true};
+    if(proj==null)return {cls:'mid',pill:'Early',det:`${tot} pts so far · line ${pk.line} (${need.toFixed(1)} to go)`,ord:1,live:true};
+    const edge=pk.ou==='over'?proj-pk.line:pk.line-proj;
+    const cls=edge>3?'good':edge<-3?'bad':'mid';
+    return {cls,pill:edge>3?'On pace':edge<-3?'Off pace':'Close',det:`Pace ${proj.toFixed(0)} vs ${pk.line} · ${tot} pts so far`,ord:1,live:true,lead:edge>0};
+  }
+  const cls=margin>2?'good':margin<-2?'bad':'mid';
+  const lbl=pk.type==='ml'?(margin>0?'Leading':margin<0?'Trailing':'Tied'):(margin>0?'Covering':margin<0?'Not covering':'On the number');
+  return {cls,pill:lbl,det:pk.type==='ml'?`${margin>0?'Up':'Down'} ${Math.abs(margin)}`:`${margin>0?'Covering by':'Short by'} ${Math.abs(margin)}`,ord:1,live:true,lead:margin>0};
+}
+const KEY_STORE='mav-key';
+function getKey(){
+  let k=location.hash.slice(1);
+  if(k){try{localStorage.setItem(KEY_STORE,k)}catch(e){} history.replaceState(null,'',location.pathname);}
+  else{try{k=localStorage.getItem(KEY_STORE)||''}catch(e){}}
+  return k;
+}
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function loadPicks(){
+  const k=getKey();
+  if(!k)throw new Error('this link is missing its key — open the full link you were given');
+  const r=await fetch('picks.enc?'+Date.now(),{cache:'no-store'});
+  if(!r.ok)throw new Error('picks file not found');
+  const {iv,ct}=await r.json();
+  const raw=b64(k.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-k.length%4)%4));
+  const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+  let pt;
+  try{pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(iv)},key,b64(ct));}
+  catch(e){try{localStorage.removeItem(KEY_STORE)}catch(_){} throw new Error('wrong key — open the full link you were given');}
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+function parseBoard(j){
+  for(const e of j.events||[]){
+    const c=e.competitions[0],t=c.competitors;
+    const side=x=>({n:x.team.shortDisplayName,s:Number(x.score)||0});
+    games[e.id]={date:e.date,status:c.status,home:side(t.find(x=>x.homeAway==='home')),away:side(t.find(x=>x.homeAway==='away'))};
+  }
+}
+async function load(){
+  $('ref').disabled=true;$('upd').textContent='Updating…';$('err').style.display='none';
+  try{
+    data=await loadPicks();
+    const d=data.date.replace(/-/g,'');
+    const lgs=[...new Set(data.picks.map(p=>p.lg))];
+    const js=await Promise.all(lgs.map(l=>fetch(URLS[l]+d,{cache:'no-store'}).then(r=>r.json())));
+    js.forEach(parseBoard);
+    $('upd').textContent='Updated '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'});
+  }catch(e){$('err').textContent='Could not update: '+e.message+'. Tap Refresh to retry.';$('err').style.display='block';$('upd').textContent='Update failed';}
+  $('ref').disabled=false;render();
+}
+function render(){
+  if(!data)return;
+  const [y,m,dd]=data.date.split('-').map(Number);
+  $('date').textContent=new Date(y,m-1,dd).toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
+  const rows=data.picks.map(p=>({p,e:evalPick(p,games[p.ev]),g:games[p.ev]}));
+  const shown=rows.filter(r=>filter==='All'||r.p.m===filter);
+  // totals for current filter
+  let w=0,l=0,pu=0,u=0,ifn=0;
+  for(const r of shown){
+    if(r.e.res==='W'&&!r.e.live){w++;u+=r.e.pr}else if(r.e.res==='L'&&!r.e.live){l++;u+=r.e.pr}else if(r.e.res==='P'&&!r.e.live)pu++;
+    if(r.e.live){ifn+=(r.e.res==='W'||r.e.lead)?payout(r.p.odds,r.p.u):(r.e.res==='L'||r.e.lead===false)?-r.p.u:0}
+    else if(r.e.pr!=null)ifn+=r.e.pr;
+  }
+  $('rec').textContent=`${w}-${l}${pu?'-'+pu:''}`;
+  const set=(id,x)=>{$(id).textContent=fmtU(x);$(id).className='num '+(x>0?'pos':x<0?'neg':'')};
+  set('units',u);set('ifnow',ifn);
+  $('chips').innerHTML=['All',...new Set(data.picks.map(p=>p.m))].map(m=>`<button class="chip" aria-pressed="${m===filter}" data-m="${esc(m)}">${esc(m)}</button>`).join('');
+  const ms=[...new Set(data.picks.map(p=>p.m))];
+  $('models').innerHTML=ms.map(m=>{const rs=rows.filter(r=>r.p.m===m);let a=0,b=0,x=0,live=0;rs.forEach(r=>{if(!r.e.live&&r.e.res==='W'){a++;x+=r.e.pr}else if(!r.e.live&&r.e.res==='L'){b++;x+=r.e.pr}else if(r.e.live)live++});
+    return `<div class="mrow"><span>${esc(m)}<br><span style="color:var(--mute)">${a}-${b} · ${live} live</span></span><span class="num ${x>0?'pos':x<0?'neg':''}">${fmtU(x)}</span></div>`}).join('');
+  shown.sort((a,b)=>a.e.ord-b.e.ord||(a.e.t||'').localeCompare(b.e.t||''));
+  $('list').innerHTML=shown.length?shown.map(({p,e,g})=>`
+   <article class="tk ${e.cls}">
+    <div class="top"><span class="pk num">${esc(p.pick)}</span><span class="pill">${esc(e.pill)}</span></div>
+    ${g?`<div class="score"><span>${esc(g.away.n)} <span class="num">${g.away.s}</span> @ ${esc(g.home.n)} <span class="num">${g.home.s}</span></span><span style="color:var(--mute)">${esc(g.status.type.state==='pre'?'':g.status.type.shortDetail)}</span></div>`:''}
+    <div class="det">${esc(e.det)}</div>
+    <div class="meta"><span>${esc(p.m)} · ${esc(p.card)}</span><span>${esc(fmtO(p.odds))} ${esc(p.book)}</span><span>${p.u}u</span></div>
+   </article>`).join(''):'<div class="empty">No picks for this filter.</div>';
+}
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;filter=b.dataset.m;try{localStorage.setItem('mav-filter',filter)}catch(_){}render();});
+$('ref').addEventListener('click',load);
+function setAuto(){clearInterval(timer);if(auto)timer=setInterval(()=>{if(!document.hidden)load()},30000);$('auto').classList.toggle('on',auto);$('auto').setAttribute('aria-pressed',auto);$('auto').textContent=auto?'Auto 30s':'Auto off';}
+$('auto').addEventListener('click',()=>{auto=!auto;setAuto();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auto)load();});
+setAuto();load();
+}
+</script>
+</body>
+</html>
