@@ -1,0 +1,106 @@
+{
+ "date": "2026-12-10",
+ "since": "2026-12-10",
+ "history": [],
+ "picks": [
+  {
+   "lg": "cbb",
+   "ev": "401911341",
+   "pick": "Over 166.5",
+   "type": "total",
+   "line": 166.5,
+   "odds": -107,
+   "ou": "over",
+   "u": 1,
+   "label": "Maverick Card"
+  },
+  {
+   "lg": "cbb",
+   "ev": "401924269",
+   "pick": "Illinois State -14.5",
+   "type": "spread",
+   "line": -14.5,
+   "odds": -110,
+   "side": "home",
+   "u": 1,
+   "label": "Maverick Card"
+  },
+  {
+   "lg": "nba",
+   "ev": "401937107",
+   "pick": "Charlotte +4.5",
+   "type": "spread",
+   "line": 4.5,
+   "odds": -105,
+   "side": "home",
+   "u": 1,
+   "label": "Maverick Card"
+  },
+  {
+   "lg": "nba",
+   "ev": "401937111",
+   "pick": "Under 236.5",
+   "type": "total",
+   "line": 236.5,
+   "odds": -110,
+   "ou": "under",
+   "u": 1,
+   "label": "Maverick Card"
+  },
+  {
+   "lg": "nba",
+   "ev": "401937113",
+   "pick": "Under 220.5",
+   "type": "total",
+   "line": 220.5,
+   "odds": -107,
+   "ou": "under",
+   "u": 1,
+   "label": "Maverick Card"
+  },
+  {
+   "lg": "cbb",
+   "ev": "401925034",
+   "pick": "Under 152.5",
+   "type": "total",
+   "line": 152.5,
+   "odds": -105,
+   "ou": "under",
+   "u": 1,
+   "label": "Maverick Card"
+  },
+  {
+   "lg": "cbb",
+   "ev": "401927394",
+   "pick": "Howard +2.5",
+   "type": "spread",
+   "line": 2.5,
+   "odds": -122,
+   "side": "home",
+   "u": 1,
+   "label": "Maverick Card"
+  },
+  {
+   "lg": "cbb",
+   "ev": "401917565",
+   "pick": "Portland +1.5",
+   "type": "spread",
+   "line": 1.5,
+   "odds": -110,
+   "side": "home",
+   "u": 1,
+   "label": "Maverick Card"
+  },
+  {
+   "lg": "cbb",
+   "ev": "401911341",
+   "pick": "Austin Peay -6.5",
+   "type": "spread",
+   "line": -6.5,
+   "odds": -120,
+   "side": "home",
+   "u": 1,
+   "label": "Maverick Card"
+  }
+ ]
+}
