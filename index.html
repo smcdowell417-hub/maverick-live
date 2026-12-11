@@ -88,7 +88,7 @@ header{position:sticky;top:0;z-index:5;background:rgba(10,13,18,.94);backdrop-fi
 </style>
 <div class="err" id="err"></div>
 <div class="list" id="list"><div class="empty">Loading tonight's picks…</div></div>
-<p class="foot">Scores from ESPN. Picks load from picks.json, updated each morning. Totals pace uses points per minute played; spreads are measured against the line you took.</p>
+<p class="foot">Scores from ESPN. Picks update automatically each morning and evening. Totals pace uses points per minute played; spreads are measured against the line you took.</p>
 </div>
 
 <script>
@@ -96,8 +96,11 @@ header{position:sticky;top:0;z-index:5;background:rgba(10,13,18,.94);backdrop-fi
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const URLS={nba:'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=',
+ nhl:'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?dates=',
+ nfl:'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=',
+ cfb:'https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?groups=80&limit=400&dates=',
  cbb:'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?groups=50&limit=400&dates='};
-const REG={nba:{per:12,n:4,ot:5},cbb:{per:20,n:2,ot:5}};
+const REG={nba:{per:12,n:4,ot:5},cbb:{per:20,n:2,ot:5},nhl:{per:20,n:3,ot:5},nfl:{per:15,n:4,ot:10},cfb:{per:15,n:4,ot:15}};
 let data=null,games={},filter='All',auto=true,timer=null;
 try{filter=localStorage.getItem('mav-filter')||'All'}catch(e){}
 
@@ -144,7 +147,8 @@ function evalPick(pk,g){
   const lbl=pk.type==='ml'?(margin>0?'Leading':margin<0?'Trailing':'Tied'):(margin>0?'Covering':margin<0?'Not covering':'On the number');
   return {cls,pill:lbl,det:pk.type==='ml'?`${margin>0?'Up':'Down'} ${Math.abs(margin)}`:`${margin>0?'Covering by':'Short by'} ${Math.abs(margin)}`,ord:1,live:true,lead:margin>0};
 }
-const KEY_STORE='mav-key';
+const KEY_STORE='mav-key2';
+const PUB={"x":"YWtZMOaUbdj5VwvKJX2RTsPFqzFEkvaWolOG3bAP_GA","y":"U-CkINvwrXwzsX8UByJw5DAyG0UCX_S2RI-3yy2Ni40"};
 function getKey(){
   let k=location.hash.slice(1);
   if(k){try{localStorage.setItem(KEY_STORE,k)}catch(e){} history.replaceState(null,'',location.pathname);}
@@ -157,20 +161,40 @@ async function loadPicks(){
   if(!k)throw new Error('this link is missing its key — open the full link you were given');
   const r=await fetch('picks.enc?'+Date.now(),{cache:'no-store'});
   if(!r.ok)throw new Error('picks file not found');
-  const {iv,ct}=await r.json();
-  const raw=b64(k.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-k.length%4)%4));
-  const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+  const {v,epk,iv,ct}=await r.json();
+  if(v!==2)throw new Error('picks file is an old format');
+  const bad=()=>{try{localStorage.removeItem(KEY_STORE)}catch(_){} return new Error('wrong key — open the full link you were given');};
   let pt;
-  try{pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(iv)},key,b64(ct));}
-  catch(e){try{localStorage.removeItem(KEY_STORE)}catch(_){} throw new Error('wrong key — open the full link you were given');}
+  try{
+    const priv=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:PUB.x,y:PUB.y,d:k,ext:true},{name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);
+    const eph=await crypto.subtle.importKey('raw',b64(epk),{name:'ECDH',namedCurve:'P-256'},false,[]);
+    const z=await crypto.subtle.deriveBits({name:'ECDH',public:eph},priv,256);
+    const hk=await crypto.subtle.importKey('raw',z,'HKDF',false,['deriveKey']);
+    const key=await crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(32),info:new TextEncoder().encode('maverick-live v2')},hk,{name:'AES-GCM',length:256},false,['decrypt']);
+    pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(iv)},key,b64(ct));
+  }catch(e){throw bad();}
   return JSON.parse(new TextDecoder().decode(pt));
 }
+const norm=s=>String(s||'').toLowerCase().replace(/&/g,' and ').replace(/\bst\.?$/,'state').replace(/\bst\.\s/g,'state ').replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
+const allEv=[];
 function parseBoard(j){
   for(const e of j.events||[]){
     const c=e.competitions[0],t=c.competitors;
-    const side=x=>({n:x.team.shortDisplayName,s:Number(x.score)||0});
-    games[e.id]={date:e.date,status:c.status,home:side(t.find(x=>x.homeAway==='home')),away:side(t.find(x=>x.homeAway==='away'))};
+    const nm=x=>[x.team.displayName,x.team.shortDisplayName,x.team.location,x.team.name,x.team.abbreviation].map(norm).filter(Boolean);
+    const side=x=>({n:x.team.shortDisplayName,s:Number(x.score)||0,names:nm(x)});
+    const g={id:e.id,date:e.date,status:c.status,home:side(t.find(x=>x.homeAway==='home')),away:side(t.find(x=>x.homeAway==='away'))};
+    games[e.id]=g;allEv.push(g);
   }
+}
+function teamHit(name,names){const n=norm(name);return n&&names.some(v=>v===n||v.startsWith(n+' ')||n.startsWith(v+' '));}
+function findGame(p){
+  if(p.ev&&games[p.ev])return games[p.ev];
+  if(!p.away||!p.home)return null;
+  const hits=allEv.filter(g=>teamHit(p.away,g.away.names)&&teamHit(p.home,g.home.names));
+  if(hits.length===1){p.ev=hits[0].id;return hits[0];}
+  const exact=hits.filter(g=>g.away.names.includes(norm(p.away))&&g.home.names.includes(norm(p.home)));
+  if(exact.length===1){p.ev=exact[0].id;return exact[0];}
+  return null;
 }
 async function load(){
   $('ref').disabled=true;$('upd').textContent='Updating…';$('err').style.display='none';
@@ -178,8 +202,8 @@ async function load(){
     data=await loadPicks();
     const d=data.date.replace(/-/g,'');
     const lgs=[...new Set(data.picks.map(p=>p.lg))];
-    const js=await Promise.all(lgs.map(l=>fetch(URLS[l]+d,{cache:'no-store'}).then(r=>r.json())));
-    js.forEach(parseBoard);
+    const js=await Promise.all(lgs.filter(l=>URLS[l]).map(l=>fetch(URLS[l]+d,{cache:'no-store'}).then(r=>r.json())));
+    allEv.length=0;js.forEach(parseBoard);
     $('upd').textContent='Updated '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'});
   }catch(e){$('err').textContent='Could not update: '+e.message+'. Tap Refresh to retry.';$('err').style.display='block';$('upd').textContent='Update failed';}
   $('ref').disabled=false;render();
@@ -188,7 +212,7 @@ function render(){
   if(!data)return;
   const [y,m,dd]=data.date.split('-').map(Number);
   $('date').textContent=new Date(y,m-1,dd).toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
-  const rows=data.picks.map(p=>({p,e:evalPick(p,games[p.ev]),g:games[p.ev]}));
+  const rows=data.picks.map(p=>{const g=findGame(p);return {p,e:evalPick(p,g),g};});
   const shown=rows.filter(r=>filter==='All'||r.p.m===filter);
   // totals for current filter
   let w=0,l=0,pu=0,u=0,ifn=0;
