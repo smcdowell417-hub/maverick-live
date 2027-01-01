@@ -46,7 +46,7 @@ header{position:sticky;top:0;z-index:5;background:rgba(10,13,18,.94);backdrop-fi
 <style>
 .hero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 12px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
-.stat b{display:block;font-size:clamp(30px,8vw,44px);line-height:1}
+.stat b{display:block;font-size:clamp(25px,7vw,44px);line-height:1}
 .stat span{color:var(--mute);font-size:13px}
 .pos{color:var(--lime)}.neg{color:var(--red)}
 .date{color:var(--mute);font-size:13px;margin-top:14px}
@@ -55,9 +55,10 @@ header{position:sticky;top:0;z-index:5;background:rgba(10,13,18,.94);backdrop-fi
 <div class="date"><span id="date"></span> · <span id="upd">Loading…</span></div>
 <section class="hero" aria-label="Tonight's totals">
   <div class="stat"><b class="num" id="rec">–</b><span>Settled record</span></div>
-  <div class="stat"><b class="num" id="units">–</b><span>Settled units</span></div>
+  <div class="stat"><b class="num" id="units">–</b><span id="ulab">Settled units</span></div>
   <div class="stat"><b class="num" id="ifnow">–</b><span>If all ended now</span></div>
 </section>
+<p class="sub cash" id="cash" hidden></p>
 
 <style>
 .chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
@@ -85,11 +86,49 @@ header{position:sticky;top:0;z-index:5;background:rgba(10,13,18,.94);backdrop-fi
 .empty{color:var(--mute);padding:30px 0;text-align:center}
 .err{background:rgba(255,90,79,.1);border:1px solid var(--red);border-radius:12px;padding:10px 12px;margin:10px 0;display:none}
 .foot{color:var(--mute);font-size:12px;margin-top:18px}
+.meta{align-items:center}
+.edit{margin-left:auto;background:transparent;border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 14px;color:var(--ink);font-size:13px}
+.was{color:var(--amber);font-size:13px}
+.tk.gone{opacity:.6}.tk.gone .pk{text-decoration:line-through}
+.legs{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px}.legs li{border-left:2px solid var(--line);padding-left:10px}
+.legs b{font-weight:600}.legs .good>span{color:var(--lime)}.legs .bad>span{color:var(--red)}.legs .mid>span{color:var(--amber)}
+.cash{margin:0 0 12px}
+#lgs{display:grid;gap:6px}#lgs:empty{display:none}#lgs div{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:4px 4px 4px 12px}
+.add{width:100%;margin-bottom:12px}
+dialog{width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+dialog h2{font-size:18px;margin:0 0 2px}
+dialog form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+dialog .full{grid-column:1/-1}
+dialog label{display:block;color:var(--mute);font-size:13px;margin-bottom:4px}
+dialog input,dialog select{width:100%;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px;font:16px Inter,system-ui,sans-serif}
+dialog input:focus-visible,dialog select:focus-visible{outline:2px solid var(--lime);outline-offset:1px}
+.sg{display:flex;gap:6px}.sg button{flex:none;width:44px;background:var(--bg);border:1px solid var(--line);border-radius:10px;font-size:18px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}.acts .btn{flex:1 1 auto;min-height:44px}
+.sub{color:var(--mute);font-size:13px}
+#fe{color:var(--red);font-size:13px}#fe:empty{display:none}
+[hidden]{display:none!important}
 </style>
 <div class="err" id="err"></div>
+<button class="btn ghost add" id="add" hidden>+ Add a bet</button>
 <div class="list" id="list"><div class="empty">Loading tonight's picks…</div></div>
-<p class="foot">Scores from ESPN. Picks update automatically each morning and evening. Totals pace uses points per minute played; spreads are measured against the line you took.</p>
+<p class="foot">Scores from ESPN. Picks update automatically each morning and evening. Totals pace uses points per minute played; spreads are measured against the line you took. Bets you add or edit here are saved only in this browser. They never change the Pick Tracker sheet.</p>
 </div>
+<dialog id="dlg" aria-labelledby="dt"><form id="fm" novalidate>
+  <div class="full"><h2 id="dt"></h2><div class="sub" id="ds"></div></div>
+  <div class="full" id="lgs"></div>
+  <div data-new><label for="flg">League</label><select id="flg"><option value="nba">NBA</option><option value="cbb">NCAAB</option><option value="nfl">NFL</option><option value="cfb">NCAAF</option><option value="nhl">NHL</option></select></div>
+  <div data-new class="full"><label for="fg">Game</label><select id="fg"></select></div>
+  <div><label for="ft">Bet type</label><select id="ft"><option value="spread">Spread</option><option value="total">Total</option><option value="ml">Moneyline</option></select></div>
+  <div><label for="fs">Side</label><select id="fs"></select></div>
+  <div id="fll"><label for="fl">Line</label><div class="sg"><button type="button" data-sign="fl" aria-label="Switch line between plus and minus">±</button><input id="fl" inputmode="decimal" autocomplete="off"></div></div>
+  <div class="full" data-new><button class="btn ghost" type="button" id="leg" style="width:100%">+ Add as a parlay leg</button></div>
+  <div><label for="fo" id="fol">Odds</label><div class="sg"><button type="button" data-sign="fo" aria-label="Switch odds between plus and minus">±</button><input id="fo" inputmode="numeric" autocomplete="off"></div></div>
+  <div><label for="fu">Stake</label><div class="sg"><input id="fu" inputmode="decimal" autocomplete="off"><select id="fk" aria-label="Stake in units or dollars" style="width:64px;flex:none"><option value="u">u</option><option value="$">$</option></select></div></div>
+  <div><label for="fb">Book</label><input id="fb" autocomplete="off" maxlength="40"></div>
+  <div class="full" id="fe" role="alert"></div>
+  <div class="full acts"><button class="btn" type="submit">Save my bet</button><button class="btn ghost" type="button" id="fx"></button><button class="btn ghost" type="button" id="fr">Restore original</button><button class="btn ghost" type="button" id="fc">Cancel</button></div>
+</form></dialog>
 
 <script>
 {
@@ -105,6 +144,9 @@ let data=null,games={},filter='All',auto=true,timer=null;
 try{filter=localStorage.getItem('mav-filter')||'All'}catch(e){}
 
 const payout=(o,u)=>u*(o>0?o/100:100/Math.abs(o));
+const winOf=p=>p.win!=null?p.win:payout(p.odds,p.u); // win = exact profit printed on a bet slip
+const fmtD=x=>(x>0?'+':x<0?'−':'')+'$'+Math.abs(x).toFixed(2);
+const stake=p=>p.cur==='$'?`$${Number(p.u).toFixed(2)} to win $${winOf(p).toFixed(2)}`:p.u+'u';
 const fmtU=x=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(2)+'u';
 const fmtO=o=>o>0?'+'+o:String(o);
 
@@ -127,9 +169,9 @@ function evalPick(pk,g){
   else margin=me.s-opp.s;
   if(state==='post'){
     const res=margin>0?'W':margin<0?'L':'P';
-    const pr=res==='W'?payout(pk.odds,pk.u):res==='L'?-pk.u:0;
+    const pr=res==='W'?winOf(pk):res==='L'?-pk.u:0;
     det=pk.type==='total'?`Final total ${tot}`:pk.type==='spread'?`Margin vs line ${margin>0?'+':''}${margin}`:'';
-    return {cls:res==='W'?'good':res==='L'?'bad':'mid',pill:res==='W'?'Won '+fmtU(pr):res==='L'?'Lost '+fmtU(pr):'Push',det,ord:4,res,pr};
+    return {cls:res==='W'?'good':res==='L'?'bad':'mid',pill:res==='W'?'Won '+(pk.cur==='$'?fmtD:fmtU)(pr):res==='L'?'Lost '+(pk.cur==='$'?fmtD:fmtU)(pr):'Push',det,ord:4,res,pr};
   }
   // live
   if(pk.type==='total'){
@@ -147,6 +189,22 @@ function evalPick(pk,g){
   const lbl=pk.type==='ml'?(margin>0?'Leading':margin<0?'Trailing':'Tied'):(margin>0?'Covering':margin<0?'Not covering':'On the number');
   return {cls,pill:lbl,det:pk.type==='ml'?`${margin>0?'Up':'Down'} ${Math.abs(margin)}`:`${margin>0?'Covering by':'Short by'} ${Math.abs(margin)}`,ord:1,live:true,lead:margin>0};
 }
+function evalParlay(pk){
+  const L=pk.legs.map(l=>{const g=findGame(l);return {l,g,e:evalPick(Object.assign({odds:100,u:1},l),g)};});
+  const es=L.map(x=>x.e),n=es.length,f=pk.cur==='$'?fmtD:fmtU;
+  const out=o=>Object.assign({det:n+'-leg parlay',legs:L},o);
+  const over=es.every(e=>e.ord===4);
+  if(es.some(e=>e.res==='L'&&!e.live))return out({cls:'bad',pill:'Lost '+f(-pk.u),ord:over?4:1,res:'L',pr:-pk.u});
+  if(es.some(e=>e.res==='L'))return out({cls:'bad',pill:'Busted',ord:1,res:'L',live:true});
+  if(es.some(e=>e.ord===3))return out({cls:'',pill:'No game data',ord:3,res:null});
+  if(over){
+    if(es.some(e=>e.res==='P'))return out({cls:'mid',pill:'Leg pushed',det:'Not in your totals: check the book for what it paid',ord:4,res:null});
+    const pr=winOf(pk);return out({cls:'good',pill:'Won '+f(pr),ord:4,res:'W',pr});
+  }
+  if(es.every(e=>e.ord===2))return out({cls:'',pill:es.map(e=>e).sort((a,b)=>a.t.localeCompare(b.t))[0].pill,ord:2,res:null,t:es.map(e=>e.t).sort()[0]});
+  const up=e=>e.res==='W'||e.lead===true,bad=es.some(e=>e.lead===false),good=es.every(up);
+  return out({cls:good?'good':es.some(e=>e.cls==='bad')?'bad':'mid',pill:`${es.filter(up).length} of ${n} legs ahead`,ord:1,live:true,lead:good?true:bad?false:undefined});
+}
 const KEY_STORE='mav-key2';
 const PUB={"x":"YWtZMOaUbdj5VwvKJX2RTsPFqzFEkvaWolOG3bAP_GA","y":"U-CkINvwrXwzsX8UByJw5DAyG0UCX_S2RI-3yy2Ni40"};
 function getKey(){
@@ -156,14 +214,15 @@ function getKey(){
   return k;
 }
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-async function loadPicks(){
+async function loadPicks(file='picks.enc'){
   const k=getKey();
   if(!k)throw new Error('this link is missing its key — open the full link you were given');
-  const r=await fetch('picks.enc?'+Date.now(),{cache:'no-store'});
+  const r=await fetch(file+'?'+Date.now(),{cache:'no-store'});
+  if(r.status===404&&file!=='picks.enc')return null;
   if(!r.ok)throw new Error('picks file not found');
   const {v,epk,iv,ct}=await r.json();
   if(v!==2)throw new Error('picks file is an old format');
-  const bad=()=>{try{localStorage.removeItem(KEY_STORE)}catch(_){} return new Error('wrong key — open the full link you were given');};
+  const bad=()=>{if(file!=='picks.enc')return new Error('your saved bets could not be read');try{localStorage.removeItem(KEY_STORE)}catch(_){} return new Error('wrong key — open the full link you were given');};
   let pt;
   try{
     const priv=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:PUB.x,y:PUB.y,d:k,ext:true},{name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);
@@ -175,14 +234,44 @@ async function loadPicks(){
   }catch(e){throw bad();}
   return JSON.parse(new TextDecoder().decode(pt));
 }
+// --- Seth's own bets: an overlay kept in this browser only. Maverick's picks are never changed.
+const MINE='mav-my-bets-v1',MY='My bets';
+const readAll=()=>{try{return JSON.parse(localStorage.getItem(MINE))||{}}catch(e){return {}}};
+const mine=()=>{const d=readAll()[data.date]||{};return {edits:d.edits||{},added:d.added||[],del:d.del||[]}};
+let synced=null; // bets recorded for Seth in mybets.enc; an edit or delete here wins over them
+function addedBets(){const d=mine(),own=new Set(d.added.map(b=>b.id));
+  return (synced&&synced.date===data.date?synced.picks:[]).filter(b=>!own.has(b.id)&&!d.del.includes(b.id)).concat(d.added);}
+function saveMine(d){const a=readAll();a[data.date]=d;try{localStorage.setItem(MINE,JSON.stringify(a));return true}catch(e){return false}}
+const isMine=p=>p.added||p.edited;
+function pickText(p){
+  if(p.type==='parlay')return p.legs.map(pickText).join(' + ');
+  if(p.type==='total')return (p.ou==='over'?'Over ':'Under ')+p.line;
+  const t=p.side==='home'?p.home:p.away;
+  return p.type==='ml'?t+' ML':t+' '+(p.line===0?'PK':p.line>0?'+'+p.line:p.line);
+}
+// Maverick's picks with Seth's edits on top, then Seth's added bets.
+function allPicks(){
+  const {edits}=mine(),added=addedBets(),seen={},used=new Set();
+  const out=data.picks.map(o=>{
+    let key=[o.m,o.lg,o.away,o.home,o.type,o.side||o.ou].join('|');
+    seen[key]=(seen[key]||0)+1;if(seen[key]>1)key+='|'+seen[key];
+    const e=edits[key];used.add(key);
+    if(!e)return Object.assign({},o,{key,orig:o});
+    if(e.gone)return Object.assign({},o,{key,orig:o,gone:true});
+    return Object.assign({},e.bet,{key,orig:o,edited:true});
+  });
+  // an edited bet stays listed even if a later picks update drops the pick behind it
+  for(const k in edits)if(!used.has(k)&&edits[k].bet)out.push(Object.assign({},edits[k].bet,{key:k,edited:true}));
+  return out.concat(added.map(b=>Object.assign({},b,{m:MY,card:'Added',added:true})));
+}
 const norm=s=>String(s||'').toLowerCase().replace(/&/g,' and ').replace(/\bst\.?$/,'state').replace(/\bst\.\s/g,'state ').replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
 const allEv=[];
-function parseBoard(j){
+function parseBoard(j,lg){
   for(const e of j.events||[]){
     const c=e.competitions[0],t=c.competitors;
     const nm=x=>[x.team.displayName,x.team.shortDisplayName,x.team.location,x.team.name,x.team.abbreviation].map(norm).filter(Boolean);
     const side=x=>({n:x.team.shortDisplayName,s:Number(x.score)||0,names:nm(x)});
-    const g={id:e.id,date:e.date,status:c.status,home:side(t.find(x=>x.homeAway==='home')),away:side(t.find(x=>x.homeAway==='away'))};
+    const g={id:e.id,lg,date:e.date,status:c.status,home:side(t.find(x=>x.homeAway==='home')),away:side(t.find(x=>x.homeAway==='away'))};
     games[e.id]=g;allEv.push(g);
   }
 }
@@ -199,11 +288,13 @@ function findGame(p){
 async function load(){
   $('ref').disabled=true;$('upd').textContent='Updating…';$('err').style.display='none';
   try{
-    data=await loadPicks();
+    const [pd,bd]=await Promise.all([loadPicks(),loadPicks('mybets.enc').catch(e=>({err:e}))]);
+    data=pd;if(!(bd&&bd.err))synced=bd;
     const d=data.date.replace(/-/g,'');
-    const lgs=[...new Set(data.picks.map(p=>p.lg))];
-    const js=await Promise.all(lgs.filter(l=>URLS[l]).map(l=>fetch(URLS[l]+d,{cache:'no-store'}).then(r=>r.json())));
-    allEv.length=0;js.forEach(parseBoard);
+    const lgs=[...new Set(allPicks().flatMap(p=>p.legs?p.legs.map(l=>l.lg):[p.lg]))].filter(l=>URLS[l]);
+    const js=await Promise.all(lgs.map(l=>fetch(URLS[l]+d,{cache:'no-store'}).then(r=>r.json())));
+    allEv.length=0;js.forEach((j,i)=>parseBoard(j,lgs[i]));
+    if(bd&&bd.err)throw bd.err;
     $('upd').textContent='Updated '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'});
   }catch(e){$('err').textContent='Could not update: '+e.message+'. Tap Refresh to retry.';$('err').style.display='block';$('upd').textContent='Update failed';}
   $('ref').disabled=false;render();
@@ -212,32 +303,134 @@ function render(){
   if(!data)return;
   const [y,m,dd]=data.date.split('-').map(Number);
   $('date').textContent=new Date(y,m-1,dd).toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
-  const rows=data.picks.map(p=>{const g=findGame(p);return {p,e:evalPick(p,g),g};});
-  const shown=rows.filter(r=>filter==='All'||r.p.m===filter);
+  $('add').hidden=false;
+  const rows=allPicks().map(p=>{if(p.type==='parlay'){const e=evalParlay(p);return {p,e,g:new Set(e.legs.map(x=>x.g)).size===1?e.legs[0].g:null};}
+    const g=findGame(p);return {p,e:evalPick(p,g),g};});
+  const inF=(r,f)=>f==='All'||(f===MY?isMine(r.p):r.p.m===f);
+  const shown=rows.filter(r=>inF(r,filter));
   // totals for current filter
-  let w=0,l=0,pu=0,u=0,ifn=0;
+  let w=0,l=0,pu=0;const T={u:[0,0,0],$:[0,0,0]}; // settled, if ended now, bets
   for(const r of shown){
-    if(r.e.res==='W'&&!r.e.live){w++;u+=r.e.pr}else if(r.e.res==='L'&&!r.e.live){l++;u+=r.e.pr}else if(r.e.res==='P'&&!r.e.live)pu++;
-    if(r.e.live){ifn+=(r.e.res==='W'||r.e.lead)?payout(r.p.odds,r.p.u):(r.e.res==='L'||r.e.lead===false)?-r.p.u:0}
-    else if(r.e.pr!=null)ifn+=r.e.pr;
+    if(r.p.gone)continue;
+    const t=T[r.p.cur==='$'?'$':'u'];t[2]++;
+    if(r.e.res==='W'&&!r.e.live){w++;t[0]+=r.e.pr}else if(r.e.res==='L'&&!r.e.live){l++;t[0]+=r.e.pr}else if(r.e.res==='P'&&!r.e.live)pu++;
+    if(r.e.live){t[1]+=(r.e.res==='W'||r.e.lead)?winOf(r.p):(r.e.res==='L'||r.e.lead===false)?-r.p.u:0}
+    else if(r.e.pr!=null)t[1]+=r.e.pr;
   }
   $('rec').textContent=`${w}-${l}${pu?'-'+pu:''}`;
-  const set=(id,x)=>{$(id).textContent=fmtU(x);$(id).className='num '+(x>0?'pos':x<0?'neg':'')};
-  set('units',u);set('ifnow',ifn);
-  $('chips').innerHTML=['All',...new Set(data.picks.map(p=>p.m))].map(m=>`<button class="chip" aria-pressed="${m===filter}" data-m="${esc(m)}">${esc(m==='Lean'?'Leans':m)}</button>`).join('');
-  const ms=[...new Set(data.picks.map(p=>p.m))];
-  $('models').innerHTML=ms.map(m=>{const rs=rows.filter(r=>r.p.m===m);let a=0,b=0,x=0,live=0;rs.forEach(r=>{if(!r.e.live&&r.e.res==='W'){a++;x+=r.e.pr}else if(!r.e.live&&r.e.res==='L'){b++;x+=r.e.pr}else if(r.e.live)live++});
-    return `<div class="mrow"><span>${esc(m==='Lean'?'Leans':m)}<br><span style="color:var(--mute)">${a}-${b} · ${live} live</span></span><span class="num ${x>0?'pos':x<0?'neg':''}">${fmtU(x)}</span></div>`}).join('');
-  shown.sort((a,b)=>a.e.ord-b.e.ord||(a.e.t||'').localeCompare(b.e.t||''));
+  const only$=T.$[2]&&!T.u[2],H=only$?T.$:T.u;
+  $('ulab').textContent=only$?'Settled dollars':'Settled units';
+  $('cash').hidden=only$||!T.$[2];$('cash').textContent=`Plus your dollar bets: ${fmtD(T.$[0])} settled, ${fmtD(T.$[1])} if all ended now`;
+  const set=(id,x)=>{$(id).textContent=(only$?fmtD:fmtU)(x);$(id).className='num '+(x>0?'pos':x<0?'neg':'')};
+  set('units',H[0]);set('ifnow',H[1]);
+  $('chips').innerHTML=['All',MY,...new Set(data.picks.map(p=>p.m))].map(m=>`<button class="chip" aria-pressed="${m===filter}" data-m="${esc(m)}">${esc(m==='Lean'?'Leans':m)}</button>`).join('');
+  const ms=[...new Set(data.picks.map(p=>p.m))];if(rows.some(r=>isMine(r.p)))ms.unshift(MY);
+  $('models').innerHTML=ms.map(m=>{const rs=rows.filter(r=>inF(r,m)&&!r.p.gone);let a=0,b=0,x=0,c=0,live=0;const ad=r=>{if(r.p.cur==='$')c+=r.e.pr;else x+=r.e.pr};rs.forEach(r=>{if(!r.e.live&&r.e.res==='W'){a++;ad(r)}else if(!r.e.live&&r.e.res==='L'){b++;ad(r)}else if(r.e.live)live++});
+    return `<div class="mrow"><span>${esc(m==='Lean'?'Leans':m)}<br><span style="color:var(--mute)">${a}-${b} · ${live} live</span></span><span class="num">${[rs.some(r=>r.p.cur!=='$')?[x,fmtU]:0,rs.some(r=>r.p.cur==='$')?[c,fmtD]:0].filter(Boolean).map(([v,f])=>`<span class="${v>0?'pos':v<0?'neg':''}">${f(v)}</span>`).join('<br>')}</span></div>`}).join('');
+  shown.sort((a,b)=>!!a.p.gone-!!b.p.gone||a.e.ord-b.e.ord||(a.e.t||'').localeCompare(b.e.t||''));
   $('list').innerHTML=shown.length?shown.map(({p,e,g})=>`
-   <article class="tk ${e.cls}">
-    <div class="top"><span class="pk num">${esc(p.pick)}</span><span class="pill">${esc(e.pill)}</span></div>
+   <article class="tk ${p.gone?'gone':e.cls}">
+    <div class="top"><span class="pk num">${esc(p.pick)}</span><span class="pill">${esc(p.gone?'Not taken':e.pill)}</span></div>
     ${g?`<div class="score"><span>${esc(g.away.n)} <span class="num">${g.away.s}</span> @ ${esc(g.home.n)} <span class="num">${g.home.s}</span></span><span style="color:var(--mute)">${esc(g.status.type.state==='pre'?'':g.status.type.shortDetail)}</span></div>`:''}
     <div class="det">${esc(e.det)}</div>
-    <div class="meta"><span>${esc(p.m)} · ${esc(p.card)}</span><span>${esc(fmtO(p.odds))} ${esc(p.book)}</span><span>${p.u}u</span></div>
-   </article>`).join(''):'<div class="empty">No picks for this filter.</div>';
+    ${e.legs?`<ul class="legs">${e.legs.map(x=>`<li class="${x.e.cls}"><b>${esc(pickText(x.l))}</b> <span>${esc(x.g?x.e.ord===4?({W:'Won',L:'Lost',P:'Push'})[x.e.res]:x.e.pill:'No game data')}</span><div class="sub">${esc(x.e.det||'')}${!g&&x.g?` · ${esc(x.g.away.n)} ${x.g.away.s} @ ${esc(x.g.home.n)} ${x.g.home.s}`:''}</div></li>`).join('')}</ul>`:''}
+    <div class="meta"><span>${esc(p.m)} · ${esc(p.card)}</span><span>${esc(fmtO(p.odds))} ${esc(p.book)}</span><span>${esc(stake(p))}</span><button class="edit" data-e="${esc(p.added?p.id:p.key)}" aria-label="Edit ${esc(p.pick)}">Edit</button></div>
+    ${p.edited?`<div class="was">Your bet.${p.orig?` Maverick: ${esc(p.orig.pick)} (${esc(fmtO(p.orig.odds))} ${esc(p.orig.book)}, ${esc(p.orig.u)}u)`:''}</div>`:''}
+   </article>`).join(''):`<div class="empty">${filter===MY?'No bets of your own yet. Tap Edit on a pick, or Add a bet.':'No picks for this filter.'}</div>`;
 }
 $('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;filter=b.dataset.m;try{localStorage.setItem('mav-filter',filter)}catch(_){}render();});
+let cur=null,legs=[]; // the bet open in the form (null = adding a new one) and its parlay legs so far
+const fixed=()=>cur&&cur.type!=='parlay'; // a straight bet keeps its game
+function sides(want){
+  const g=fixed()?cur:games[$('fg').value],t=$('ft').value;
+  const a=fixed()?cur.away:g&&g.away.n,h=fixed()?cur.home:g&&g.home.n;
+  const o=t==='total'?[['over','Over'],['under','Under']]:g?[['away',a],['home',h]]:[];
+  $('fs').innerHTML=o.map(([v,n])=>`<option value="${v}">${esc(n)}</option>`).join('');
+  if(o.some(x=>x[0]===want))$('fs').value=want;
+  $('fll').hidden=t==='ml';
+}
+async function gameList(){
+  const lg=$('flg').value,sel=$('fg');
+  sel.innerHTML='<option value="">Loading games…</option>';sides();
+  try{
+    if(!allEv.some(g=>g.lg===lg)){
+      const r=await fetch(URLS[lg]+data.date.replace(/-/g,''),{cache:'no-store'});
+      if(!r.ok)throw 0;
+      const j=await r.json();
+      if(!allEv.some(g=>g.lg===lg))parseBoard(j,lg);
+    }
+    if($('flg').value!==lg)return;
+    const gs=allEv.filter(g=>g.lg===lg).sort((a,b)=>a.date.localeCompare(b.date));
+    sel.innerHTML=gs.length?'<option value="">Choose a game</option>'+gs.map(g=>`<option value="${esc(g.id)}">${esc(g.away.n)} @ ${esc(g.home.n)}</option>`).join(''):'<option value="">No games that day</option>';
+  }catch(e){if($('flg').value===lg)sel.innerHTML='<option value="">Could not load games</option>';}
+  sides();
+}
+const sgn=n=>n>0?'+'+n:String(n);
+function openForm(p){
+  cur=p||null;legs=p&&p.legs?p.legs.slice():[];$('fe').textContent='';drawLegs();
+  document.querySelectorAll('[data-new]').forEach(x=>x.hidden=!!fixed());
+  $('dt').textContent=p?'Edit bet':'Add a bet';
+  $('ds').textContent=p?(p.legs?'Parlay':`${p.away} @ ${p.home}`)+(p.orig?` · Maverick: ${p.orig.pick} (${fmtO(p.orig.odds)})`:''):'Counts in your totals under My bets.';
+  $('ft').value=fixed()?p.type:'spread';$('fk').value=p&&p.cur||'u';
+  $('fl').value=p&&p.line!=null?(p.type==='spread'?sgn(p.line):p.line):'';
+  $('fo').value=p?fmtO(p.odds):'-110';$('fu').value=p?p.u:1;$('fb').value=p?p.book||'':'';
+  $('fx').hidden=!p||p.gone;$('fx').textContent=p&&p.orig?"Didn't take it":'Delete bet';
+  $('fr').hidden=!(p&&p.orig&&(p.edited||p.gone));
+  if(fixed())sides(p.side||p.ou);else gameList();
+  $('dlg').showModal();
+}
+// true once stored; then close the form and redraw
+function commit(d){
+  if(!saveMine(d)){$('fe').textContent='This browser would not save the bet. Private browsing can cause that.';return;}
+  $('dlg').close();render();
+}
+const num=id=>{const v=$(id).value.trim().replace(/[−–]/g,'-').replace(',','.');return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(v)?Number(v):NaN};
+function drawLegs(){
+  $('lgs').innerHTML=legs.map((l,i)=>`<div><span>${esc(pickText(l))}</span><button class="edit" type="button" data-rm="${i}" aria-label="Remove ${esc(pickText(l))}">Remove</button></div>`).join('');
+  $('fol').textContent=legs.length?'Parlay odds':'Odds';
+}
+const fail=m=>{$('fe').textContent=m;return null};
+// the game, side and line now in the form, or null after showing what is missing
+function readLeg(){
+  const t=$('ft').value,g=games[$('fg').value],line=num('fl');
+  if(!fixed()&&!g)return fail('Choose a game.');
+  if(t!=='ml'&&(isNaN(line)||!Number.isInteger(line*4)||(t==='total'&&line<=0)))return fail('Enter the line, like '+(t==='total'?'150.5.':'+3.5 or -3.5.'));
+  const b=fixed()?{lg:cur.lg,away:cur.away,home:cur.home}:{lg:g.lg,away:g.away.n,home:g.home.n,ev:g.id};
+  if(fixed()&&cur.ev)b.ev=cur.ev;
+  b.type=t;if(t==='total')b.ou=$('fs').value;else b.side=$('fs').value;
+  if(t!=='ml')b.line=line;
+  return b;
+}
+$('leg').addEventListener('click',()=>{const l=readLeg();if(!l)return;legs.push(l);$('fe').textContent='';$('fl').value='';drawLegs();});
+$('lgs').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){legs.splice(b.dataset.rm,1);drawLegs();}});
+$('fm').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  const odds=num('fo'),u=num('fu');let all=legs;
+  // a leg still in the form counts once its line (or a moneyline game) is filled in
+  if(!legs.length||($('fg').value&&($('fl').value.trim()||$('ft').value==='ml'))){const l=readLeg();if(!l)return;all=legs.concat(l);}
+  if(!Number.isInteger(odds)||Math.abs(odds)<100)return fail('Enter American odds, like -110 or +120.');
+  if(!(u>0))return fail('Stake must be more than 0.');
+  const b=all.length>1?{type:'parlay',legs:all}:Object.assign({},all[0]);
+  if(cur&&!cur.added){b.m=cur.m;b.card=cur.card;}
+  b.odds=odds;b.u=u;if($('fk').value==='$')b.cur='$';
+  if(cur&&cur.win!=null&&cur.odds===odds&&cur.u===u&&cur.cur===b.cur)b.win=cur.win;
+  b.book=$('fb').value.trim();b.pick=pickText(b);
+  const d=mine();
+  if(cur&&!cur.added)d.edits[cur.key]={bet:b};
+  else if(cur)d.added=d.added.filter(x=>x.id!==cur.id).concat(Object.assign(b,{id:cur.id}));
+  else d.added.push(Object.assign(b,{id:'a'+Date.now()}));
+  commit(d);
+});
+$('fx').addEventListener('click',()=>{const d=mine();
+  if(cur.added){d.added=d.added.filter(x=>x.id!==cur.id);d.del.push(cur.id);}else if(cur.orig)d.edits[cur.key]={gone:true};else delete d.edits[cur.key];
+  commit(d);});
+$('fr').addEventListener('click',()=>{const d=mine();delete d.edits[cur.key];commit(d);});
+$('fc').addEventListener('click',()=>$('dlg').close());
+$('ft').addEventListener('change',()=>sides($('fs').value));
+$('flg').addEventListener('change',gameList);$('fg').addEventListener('change',()=>sides());
+$('dlg').addEventListener('click',e=>{const b=e.target.closest('[data-sign]');if(!b)return;const i=$(b.dataset.sign),v=i.value.trim();i.value=/^[-−]/.test(v)?'+'+v.slice(1):'-'+v.replace(/^\+/,'');});
+$('add').addEventListener('click',()=>openForm());
+$('list').addEventListener('click',e=>{const b=e.target.closest('.edit');if(!b)return;const p=allPicks().find(x=>(x.added?x.id:x.key)===b.dataset.e);if(p){if(!p.legs)findGame(p);openForm(p);}});
 $('ref').addEventListener('click',load);
 function setAuto(){clearInterval(timer);if(auto)timer=setInterval(()=>{if(!document.hidden)load()},30000);$('auto').classList.toggle('on',auto);$('auto').setAttribute('aria-pressed',auto);$('auto').textContent=auto?'Auto 30s':'Auto off';}
 $('auto').addEventListener('click',()=>{auto=!auto;setAuto();});
